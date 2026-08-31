@@ -1,0 +1,156 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}{{ project.name }} - Issue Board{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    
+    <!-- Header Navigation & Project Info -->
+    <div class="space-y-4">
+        <a href="{% url 'project_list' %}" class="inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline">
+            &larr; Back to Projects
+        </a>
+        <div class="border-b pb-4">
+            <h1 class="text-3xl font-bold text-gray-900">{{ project.name }}</h1>
+            <p class="text-gray-600 mt-2">{{ project.description }}</p>
+        </div>
+    </div>
+
+    <!-- Create Issue Form -->
+    <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-6 max-w-2xl">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">Add a New Issue</h3>
+        <form action="{% url 'create_issue' project.id %}" method="post" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label for="id_title" class="block text-sm font-medium text-gray-700 mb-1">Issue Title</label>
+                {{ form.title }}
+                {% if form.title.errors %}
+                <p class="text-red-500 text-xs mt-1">{{ form.title.errors.0 }}</p>
+                {% endif %}
+            </div>
+            <div>
+                <label for="id_description" class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                {{ form.description }}
+                {% if form.description.errors %}
+                <p class="text-red-500 text-xs mt-1">{{ form.description.errors.0 }}</p>
+                {% endif %}
+            </div>
+            <div>
+                <label for="id_status" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                {{ form.status }}
+                {% if form.status.errors %}
+                <p class="text-red-500 text-xs mt-1">{{ form.status.errors.0 }}</p>
+                {% endif %}
+            </div>
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200 cursor-pointer">
+                Submit Issue
+            </button>
+        </form>
+    </div>
+
+    <!-- Kanban Board Columns -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <!-- To Do Column -->
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 flex flex-col min-h-[500px]">
+            <div class="flex items-center justify-between border-b pb-3 mb-4">
+                <h3 class="font-bold text-gray-700 text-lg flex items-center gap-2">
+                    <span class="w-3 h-3 bg-gray-400 rounded-full inline-block"></span>
+                    To Do
+                </h3>
+                <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full font-bold">
+                    {{ todo_issues.count }}
+                </span>
+            </div>
+            <div id="todo-list" class="space-y-4 flex-grow">
+                {% for issue in todo_issues %}
+                    {% include 'tracker/_issue_card.html' with issue=issue %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- In Progress Column -->
+        <div class="bg-yellow-50/30 border border-yellow-100 rounded-xl p-4 flex flex-col min-h-[500px]">
+            <div class="flex items-center justify-between border-b pb-3 mb-4">
+                <h3 class="font-bold text-yellow-800 text-lg flex items-center gap-2">
+                    <span class="w-3 h-3 bg-yellow-500 rounded-full inline-block"></span>
+                    In Progress
+                </h3>
+                <span class="text-xs bg-yellow-200 text-yellow-800 px-2 py-0.5 rounded-full font-bold">
+                    {{ inprogress_issues.count }}
+                </span>
+            </div>
+            <div id="inprogress-list" class="space-y-4 flex-grow">
+                {% for issue in inprogress_issues %}
+                    {% include 'tracker/_issue_card.html' with issue=issue %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Done Column -->
+        <div class="bg-green-50/30 border border-green-100 rounded-xl p-4 flex flex-col min-h-[500px]">
+            <div class="flex items-center justify-between border-b pb-3 mb-4">
+                <h3 class="font-bold text-green-800 text-lg flex items-center gap-2">
+                    <span class="w-3 h-3 bg-green-500 rounded-full inline-block"></span>
+                    Done
+                </h3>
+                <span class="text-xs bg-green-200 text-green-800 px-2 py-0.5 rounded-full font-bold">
+                    {{ done_issues.count }}
+                </span>
+            </div>
+            <div id="done-list" class="space-y-4 flex-grow">
+                {% for issue in done_issues %}
+                    {% include 'tracker/_issue_card.html' with issue=issue %}
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Progressive Enhancement JS to move elements between Kanban lists after HTMX updates them -->
+<script>
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        const target = evt.detail.target;
+        if (target && target.classList.contains('issue-card')) {
+            const status = target.getAttribute('data-status');
+            let columnId = '';
+            if (status === 'To Do') {
+                columnId = 'todo-list';
+            } else if (status === 'In Progress') {
+                columnId = 'inprogress-list';
+            } else if (status === 'Done') {
+                columnId = 'done-list';
+            }
+            
+            if (columnId) {
+                const columnList = document.getElementById(columnId);
+                if (columnList && !columnList.contains(target)) {
+                    columnList.insertBefore(target, columnList.firstChild);
+                }
+            }
+            
+            // Optional: Update the column count badges dynamically
+            updateColumnCounters();
+        }
+    });
+
+    function updateColumnCounters() {
+        const todoCount = document.getElementById('todo-list').querySelectorAll('.issue-card').length;
+        const inprogressCount = document.getElementById('inprogress-list').querySelectorAll('.issue-card').length;
+        const doneCount = document.getElementById('done-list').querySelectorAll('.issue-card').length;
+        
+        // Find badges in their column headers and update their innerText
+        const headers = document.querySelectorAll('h3');
+        headers.forEach(h => {
+            const badge = h.nextElementSibling;
+            if (badge) {
+                if (h.innerText.includes('To Do')) badge.innerText = todoCount;
+                if (h.innerText.includes('In Progress')) badge.innerText = inprogressCount;
+                if (h.innerText.includes('Done')) badge.innerText = doneCount;
+            }
+        });
+    }
+</script>
+{% endblock %}

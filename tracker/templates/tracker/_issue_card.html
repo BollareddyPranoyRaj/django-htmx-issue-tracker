@@ -1,0 +1,71 @@
+<div id="issue-card-{{ issue.id }}" class="issue-card bg-white p-5 rounded-lg border border-gray-200 shadow-sm hover:shadow transition space-y-3" data-status="{{ issue.status }}">
+    <div class="flex items-start justify-between">
+        <h4 class="font-semibold text-gray-900 mr-2">
+            <a href="{% url 'issue_detail' issue.id %}" class="hover:text-blue-600 hover:underline">
+                {{ issue.title }}
+            </a>
+        </h4>
+        <span class="text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap
+            {% if issue.status == 'To Do' %}bg-gray-100 text-gray-800
+            {% elif issue.status == 'In Progress' %}bg-yellow-100 text-yellow-800
+            {% else %}bg-green-100 text-green-800{% endif %}">
+            {{ issue.status }}
+        </span>
+    </div>
+    
+    <p class="text-gray-600 text-sm line-clamp-3">{{ issue.description }}</p>
+    
+    <div class="text-xs text-gray-400">
+        Created: {{ issue.created_at|date:"M d, Y H:i" }}
+    </div>
+
+    <div class="pt-3 border-t border-gray-100 flex flex-wrap gap-2 items-center justify-between">
+        <a href="{% url 'issue_detail' issue.id %}" class="text-xs text-blue-600 hover:text-blue-800 font-semibold hover:underline">
+            Comments ({{ issue.comments.count }})
+        </a>
+        
+        <div class="flex gap-1">
+            {% if issue.status != 'To Do' %}
+            <form action="{% url 'update_issue_status' issue.id %}" method="post" 
+                  hx-post="{% url 'update_issue_status' issue.id %}" 
+                  hx-target="#issue-card-{{ issue.id }}" 
+                  hx-swap="outerHTML" 
+                  class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="To Do">
+                <button type="submit" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-1 px-2 rounded border border-gray-300 transition text-[10px] cursor-pointer">
+                    To Do
+                </button>
+            </form>
+            {% endif %}
+
+            {% if issue.status != 'In Progress' %}
+            <form action="{% url 'update_issue_status' issue.id %}" method="post" 
+                  hx-post="{% url 'update_issue_status' issue.id %}" 
+                  hx-target="#issue-card-{{ issue.id }}" 
+                  hx-swap="outerHTML" 
+                  class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="In Progress">
+                <button type="submit" class="bg-yellow-50 hover:bg-yellow-100 text-yellow-800 font-medium py-1 px-2 rounded border border-yellow-300 transition text-[10px] cursor-pointer">
+                    In Progress
+                </button>
+            </form>
+            {% endif %}
+
+            {% if issue.status != 'Done' %}
+            <form action="{% url 'update_issue_status' issue.id %}" method="post" 
+                  hx-post="{% url 'update_issue_status' issue.id %}" 
+                  hx-target="#issue-card-{{ issue.id }}" 
+                  hx-swap="outerHTML" 
+                  class="inline">
+                {% csrf_token %}
+                <input type="hidden" name="status" value="Done">
+                <button type="submit" class="bg-green-50 hover:bg-green-100 text-green-800 font-medium py-1 px-2 rounded border border-green-300 transition text-[10px] cursor-pointer">
+                    Done
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>

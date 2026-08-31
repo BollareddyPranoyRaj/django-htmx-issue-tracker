@@ -1,0 +1,88 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}Issue #{{ issue.id }}: {{ issue.title }}{% endblock %}
+
+{% block content %}
+<div class="space-y-8 max-w-4xl mx-auto">
+
+    <!-- Header Navigation -->
+    <div>
+        <a href="{% url 'project_board' issue.project.id %}" class="inline-flex items-center text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline">
+            &larr; Back to {{ issue.project.name }} Board
+        </a>
+    </div>
+
+    <!-- Issue Main Details -->
+    <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-6 space-y-4">
+        <div class="flex items-start justify-between border-b pb-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-900">{{ issue.title }}</h1>
+                <p class="text-xs text-gray-500 mt-1">
+                    Project: <span class="font-medium text-gray-700">{{ issue.project.name }}</span> | Created: {{ issue.created_at|date:"M d, Y H:i" }}
+                </p>
+            </div>
+            <span class="text-sm px-3 py-1 rounded-full font-medium
+                {% if issue.status == 'To Do' %}bg-gray-100 text-gray-800
+                {% elif issue.status == 'In Progress' %}bg-yellow-100 text-yellow-800
+                {% else %}bg-green-100 text-green-800{% endif %}">
+                {{ issue.status }}
+            </span>
+        </div>
+
+        <div class="prose max-w-none text-gray-700">
+            <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2">Description</h3>
+            <p class="whitespace-pre-line">{{ issue.description }}</p>
+        </div>
+    </div>
+
+    <!-- Comments Section -->
+    <div class="space-y-6">
+        <h2 class="text-xl font-bold text-gray-900 border-b pb-2">Comments</h2>
+
+        <!-- Comments List -->
+        <div id="comments-list" class="space-y-4">
+            {% for comment in comments %}
+                {% include 'tracker/_comment.html' with comment=comment %}
+            {% empty %}
+                <p id="no-comments-msg" class="text-gray-500 text-sm">No comments yet. Be the first to comment!</p>
+            {% endfor %}
+        </div>
+
+        <!-- Add Comment Form -->
+        <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-6 mt-6">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Leave a Comment</h3>
+            
+            <div id="comment-errors-container"></div>
+            
+            <form action="{% url 'add_comment' issue.id %}" method="post"
+                  hx-post="{% url 'add_comment' issue.id %}"
+                  hx-target="#comments-list"
+                  hx-swap="beforeend"
+                  hx-on::after-request="if(event.detail.xhr.status === 200) { this.reset(); document.getElementById('comment-errors-container').innerHTML = ''; } else { document.getElementById('comment-errors-container').innerHTML = event.detail.xhr.responseText; }"
+                  class="space-y-4">
+                {% csrf_token %}
+                <div>
+                    {{ comment_form.content }}
+                </div>
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-200 cursor-pointer">
+                    Submit Comment
+                </button>
+            </form>
+        </div>
+    </div>
+
+</div>
+
+<!-- Progressive Enhancement JS to remove "No comments yet" message and clean up UI -->
+<script>
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        const commentsList = document.getElementById('comments-list');
+        if (commentsList) {
+            const noCommentsMsg = document.getElementById('no-comments-msg');
+            if (noCommentsMsg && commentsList.querySelectorAll('.bg-gray-50').length > 0) {
+                noCommentsMsg.remove();
+            }
+        }
+    });
+</script>
+{% endblock %}
